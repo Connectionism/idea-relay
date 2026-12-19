@@ -63,6 +63,12 @@ const date = (value: string) =>
     minute: '2-digit',
   })
 const reason = (error: unknown) => (error instanceof Error ? error.message : '操作失败，请稍后再试')
+const ORIGIN_LABELS: Record<string, string> = {
+  original: '原创',
+  derived: '基于上游项目改编',
+  rewrite: '重写',
+}
+const PROVENANCE_KEYS = new Set(['origin', 'sourceRepo', 'sourceCommit', 'aiDisclosure'])
 
 function External({ href, children }: { href?: string; children?: ReactNode }) {
   if (!href || !/^https?:\/\//i.test(href) || /[\s\\]/.test(href)) return <>{children}</>
@@ -137,6 +143,7 @@ function Field({
   url = false,
   invalid = false,
   hint,
+  ariaLabel,
 }: {
   label: string
   value: string
@@ -148,13 +155,14 @@ function Field({
   url?: boolean
   invalid?: boolean
   hint?: string
+  ariaLabel?: string
 }) {
   const shared = {
     value,
     placeholder,
     required,
     maxLength: max,
-    'aria-label': label,
+    'aria-label': ariaLabel ?? label,
     'aria-invalid': invalid || undefined,
     onChange: (e: { target: { value: string } }) => set(e.target.value),
   }
@@ -280,12 +288,40 @@ function Content({ idea }: { idea: Seed }) {
         )}
         {idea.source && (
           <>
-            <dt>来源说明</dt>
+            <dt>补充来源说明</dt>
             <dd>{idea.source}</dd>
           </>
         )}
         <dt>使用许可</dt>
         <dd>{idea.license || '待补充'}</dd>
+        <dt>来源类型</dt>
+        <dd>{ORIGIN_LABELS[idea.origin || ''] || '待补充'}</dd>
+        {idea.sourceRepo && (
+          <>
+            <dt>上游仓库或来源链接</dt>
+            <dd>
+              <External href={idea.sourceRepo} />
+            </dd>
+          </>
+        )}
+        {idea.sourceCommit && (
+          <>
+            <dt>上游提交号或版本</dt>
+            <dd>{idea.sourceCommit}</dd>
+          </>
+        )}
+        {idea.dependencies && (
+          <>
+            <dt>第三方依赖与素材</dt>
+            <dd>
+              <Text>{idea.dependencies}</Text>
+            </dd>
+          </>
+        )}
+        <dt>AI 辅助说明</dt>
+        <dd>
+          <Text>{idea.aiDisclosure || '待补充'}</Text>
+        </dd>
       </dl>
     </div>
   )
@@ -413,6 +449,7 @@ export function Editor({ idea, parent, parentSubmissionId, template, state, act,
   const [autoError, setAutoError] = useState<{ snapshot: string; message: string } | null>(null)
   const [restore, setRestore] = useState<BackupSnapshot | null>(null)
   const [restoreChecked, setRestoreChecked] = useState(false)
+  const [provenanceOpen, setProvenanceOpen] = useState(true)
   const [backupState, setBackupState] = useState<'idle' | 'ok' | 'failed'>('idle')
   const published = !!saved && !saved.draft
   const autosave = !!saved && saved.draft
@@ -431,6 +468,9 @@ export function Editor({ idea, parent, parentSubmissionId, template, state, act,
   const busyRef = useRef(false)
   const timerRef = useRef<number | null>(null)
   const dirty = snapshot !== baselineRef.current
+  useEffect(() => {
+    setError('')
+  }, [snapshot])
 
   const backupMode: BackupMode = idea ? 'edit' : template ? 'template' : parent ? 'fork' : 'new'
   const backupKey = editorBackupKey({
@@ -578,6 +618,43 @@ export function Editor({ idea, parent, parentSubmissionId, template, state, act,
   const setCriterion = (index: number, key: keyof AcceptanceCriterion, value: string) =>
     setCriteriaList((old) => old.map((c, i) => (i === index ? { ...c, [key]: value } : c)))
 
+  // 发布校验失败时，展开来源声明区并把第一个缺项滚动到视野内，避免用户找不到要补的字段。
+  function revealField(key?: string) {
+    if (key && PROVENANCE_KEYS.has(key)) setProvenanceOpen(true)
+    setPreview(false)
+    window.setTimeout(() => {
+      const root = document.querySelector('.wf-editor')
+      if (!root) return
+      let target: HTMLElement | null = null
+      if (key === 'criteria' || key?.startsWith('criterion.')) {
+        target = root.querySelector<HTMLElement>('.wf-criteria')
+      } else if (key) {
+        const labels: Record<string, string[]> = {
+          title: ['创意标题'],
+          summary: ['一句话介绍'],
+          description: ['创意描述'],
+          category: ['分类'],
+          license: ['使用许可'],
+          origin: ['来源类型'],
+          sourceRepo: ['上游仓库或来源链接'],
+          sourceCommit: ['上游提交号或版本'],
+          aiDisclosure: ['AI 辅助说明'],
+          progress: ['当前进度'],
+          helpNeeded: ['需要帮助'],
+          link: ['半成品材料链接 *', '相关链接'],
+        }
+        for (const label of labels[key] ?? []) {
+          target = root.querySelector<HTMLElement>(`[aria-label="${label}"]`)
+          if (target) break
+        }
+      }
+      if (!target) target = root.querySelector<HTMLElement>('[aria-invalid="true"]')
+      if (!target) return
+      target.scrollIntoView({ block: 'center' })
+      if (typeof target.focus === 'function') target.focus({ preventScroll: true })
+    }, 0)
+  }
+
   async function save(draft: boolean, origin: 'manual' | 'auto' = 'manual') {
     if (busyRef.current) return
     const current = live.current
@@ -591,6 +668,7 @@ export function Editor({ idea, parent, parentSubmissionId, template, state, act,
       }
       setAttempted(draft ? 'draft' : 'publish')
       setError(validation.message)
+      revealField(validation.invalid[0])
       return
     }
     if (timerRef.current !== null) {
@@ -675,6 +753,7 @@ export function Editor({ idea, parent, parentSubmissionId, template, state, act,
   }
 
   const showing = attempted ? validateSave(attempted, data, criteriaList, { strict: strictPublish }) : null
+  const previewCheck = validateSave('publish', data, criteriaList, { strict: strictPublish })
   const invalidSet = new Set(showing ? showing.invalid : [])
   const fieldHint = (key: RequiredKey, fallback: string) => {
     const item = showing?.missing.find((entry) => entry.key === key)
@@ -860,12 +939,22 @@ export function Editor({ idea, parent, parentSubmissionId, template, state, act,
               验收标准（每项写清如何验证）
             </h3>
             {criteriaIssue && <p className="wf-field-hint">验收条件：{criteriaIssue.detail}</p>}
+            {!criteriaList.length && (
+              <p className="muted">还没有验收条件。发布前至少添加 1 项并写全五项。</p>
+            )}
             {legacyCriteria && (
               <p className="muted">历史自由文本已预填到预期输出，请补齐输入、判定方法、容忍范围和所需证据后再发布。</p>
             )}
             {criteriaList.map((c, i) => (
               <fieldset className="wf-criterion" key={i}>
                 <legend>验收条件 {i + 1}</legend>
+                <button
+                  type="button"
+                  className="wf-criterion-remove"
+                  onClick={() => setCriteriaList((old) => old.filter((_, index) => index !== i))}
+                >
+                  删除条件 {i + 1}
+                </button>
                 <Field
                   label={`验收条件${i + 1}输入`}
                   value={c.input}
@@ -911,15 +1000,6 @@ export function Editor({ idea, parent, parentSubmissionId, template, state, act,
                   invalid={invalidSet.has(`criterion.${i}.requiredEvidence`)}
                   hint="请填写所需证据"
                 />
-                {criteriaList.length > 1 && (
-                  <button
-                    type="button"
-                    className="wf-link"
-                    onClick={() => setCriteriaList((old) => old.filter((_, index) => index !== i))}
-                  >
-                    删除条件 {i + 1}
-                  </button>
-                )}
               </fieldset>
             ))}
             {criteriaList.length < 20 && (
@@ -932,7 +1012,11 @@ export function Editor({ idea, parent, parentSubmissionId, template, state, act,
               </button>
             )}
           </section>
-          <details open>
+          <details
+            open={provenanceOpen}
+            className="wf-provenance"
+            onToggle={(e) => setProvenanceOpen(e.currentTarget.open)}
+          >
             <summary>来源、依赖与 AI 声明（发布必填）</summary>
             <div className="wf-stack">
               <label className={'wf-field' + (invalidSet.has('origin') ? ' wf-field-invalid' : '')}>
@@ -943,12 +1027,14 @@ export function Editor({ idea, parent, parentSubmissionId, template, state, act,
                   value={data.origin || ''}
                   onChange={(e) => setData((old) => ({ ...old, origin: e.target.value }))}
                 >
-                  <option value="">请选择来源类型</option>
+                  <option value="">请选择来源类型：原创、改编或重写</option>
                   <option value="original">原创</option>
                   <option value="derived">基于上游项目改编</option>
                   <option value="rewrite">重写</option>
                 </select>
-                {invalidSet.has('origin') && <small className="wf-field-hint">请选择来源类型</small>}
+                {invalidSet.has('origin') && (
+                  <small className="wf-field-hint">请选择来源类型：原创、改编或重写</small>
+                )}
               </label>
               <Field
                 label="上游仓库或来源链接"
@@ -1091,8 +1177,102 @@ export function Editor({ idea, parent, parentSubmissionId, template, state, act,
       {preview && (
         <Dialog title="发布预览" close={() => setPreview(false)}>
           <Heading idea={payload} />
+          {!previewCheck.ok && (
+            <section className="wf-preview-fix" aria-label="发布前还需补齐">
+              <h3>发布前还需补齐 {previewCheck.missing.length} 项</h3>
+              <ul>
+                {previewCheck.missing.map((item) =>
+                  item.key === 'origin' ? (
+                    <li className="wf-preview-fix-control" key={item.key}>
+                      <label className="wf-field">
+                        <span>
+                          来源类型<i aria-hidden="true"> *</i>
+                        </span>
+                        <select
+                          aria-label="在发布预览中选择来源类型"
+                          value={data.origin || ''}
+                          onChange={(e) => setData((old) => ({ ...old, origin: e.target.value }))}
+                        >
+                          <option value="">请选择来源类型：原创、改编或重写</option>
+                          <option value="original">原创</option>
+                          <option value="derived">基于上游项目改编</option>
+                          <option value="rewrite">重写</option>
+                        </select>
+                      </label>
+                    </li>
+                  ) : item.key === 'aiDisclosure' ? (
+                    <li className="wf-preview-fix-control" key={item.key}>
+                      <Field
+                        label="AI 辅助说明"
+                        ariaLabel="在发布预览中填写 AI 辅助说明"
+                        value={data.aiDisclosure ?? ''}
+                        set={(value) => setData((old) => ({ ...old, aiDisclosure: value }))}
+                        rows={2}
+                        max={1000}
+                        placeholder="说明 AI 参与了哪些部分；未使用也请写明"
+                        required
+                        invalid
+                        hint={item.detail || '请说明 AI 辅助范围，未使用 AI 也请写明'}
+                      />
+                    </li>
+                  ) : item.key === 'sourceRepo' ? (
+                    <li className="wf-preview-fix-control" key={item.key}>
+                      <Field
+                        label="上游仓库或来源链接"
+                        ariaLabel="在发布预览中填写上游仓库或来源链接"
+                        value={data.sourceRepo ?? ''}
+                        set={(value) => setData((old) => ({ ...old, sourceRepo: value }))}
+                        max={2000}
+                        placeholder="https://"
+                        required
+                        url
+                        invalid
+                        hint="改编或重写须填写上游仓库或来源链接"
+                      />
+                    </li>
+                  ) : item.key === 'sourceCommit' ? (
+                    <li className="wf-preview-fix-control" key={item.key}>
+                      <Field
+                        label="上游提交号或版本"
+                        ariaLabel="在发布预览中填写上游提交号或版本"
+                        value={data.sourceCommit ?? ''}
+                        set={(value) => setData((old) => ({ ...old, sourceCommit: value }))}
+                        max={100}
+                        placeholder="例如 commit SHA 或 tag"
+                        required
+                        invalid
+                        hint="改编或重写须填写对应的上游提交号或版本"
+                      />
+                    </li>
+                  ) : (
+                    <li className="wf-preview-fix-row" key={item.key}>
+                      <span>
+                        {item.label}
+                        {item.detail ? `（${item.detail}）` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        className="wf-link"
+                        onClick={() => {
+                          setAttempted('publish')
+                          revealField(item.key)
+                        }}
+                      >
+                        去填写
+                      </button>
+                    </li>
+                  ),
+                )}
+              </ul>
+              {previewCheck.missing.some((item) =>
+                ['origin', 'aiDisclosure', 'sourceRepo', 'sourceCommit'].includes(item.key),
+              ) && (
+                <p className="muted">带输入框的项可以直接在这里补齐；其他项点「去填写」回到表单修改。</p>
+              )}
+            </section>
+          )}
           <Content idea={payload} />
-          {feedback}
+          {previewCheck.ok && feedback}
           <div className="wf-buttons">
             <button className="btn outline" onClick={() => setPreview(false)}>
               继续编辑
@@ -1218,7 +1398,7 @@ function WorkFields({
           <label className="wf-field">
             <span>来源类型<i aria-hidden="true"> *</i></span>
             <select aria-label="来源类型" value={work.origin || ''} onChange={(e) => set({ ...work, origin: e.target.value })}>
-              <option value="">请选择来源类型</option>
+              <option value="">请选择来源类型：原创、改编或重写</option>
               <option value="original">原创</option>
               <option value="derived">基于上游项目改编</option>
               <option value="rewrite">重写</option>
