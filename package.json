@@ -1,0 +1,38 @@
+{
+  "name": "idea-relay",
+  "version": "0.2.2",
+  "description": "灵感接力：让好点子被认真做完的开源创意协作社区（需求、认领、证据化交付、独立核验与再创作）",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cza311/idea-relay.git"
+  },
+  "homepage": "https://github.com/cza311/idea-relay#readme",
+  "bugs": {
+    "url": "https://github.com/cza311/idea-relay/issues"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite",
+    "trial": "node server/trial.mjs",
+    "start": "node server/index.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "e2e": "playwright test"
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+.npmrc
+*.pid
+dist/
+data/
+*.sqlite*
+.env*
+playwright-report/
+test-results/
+*.log
+*.tsbuildinfo
+public-dist/

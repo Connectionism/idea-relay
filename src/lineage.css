@@ -1,0 +1,130 @@
+.lineage {
+  --step: 27px;
+  --rail: #d6dae2;
+}
+.ln-tree {
+  list-style: none;
+  padding: 0;
+  margin: 17px 0 0;
+}
+.ln-item {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr);
+  gap: 11px;
+  padding: 9px 0;
+  margin-left: calc(var(--level) * var(--step));
+}
+.ln-above::before,
+.ln-child::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 13px;
+  top: 22px;
+  height: 100%;
+  border-left: 1px solid var(--rail);
+}
+.ln-child::before {
+  left: calc(13px - var(--step));
+  top: -10px;
+  height: 32px;
+  width: var(--step);
+  border-bottom: 1px solid var(--rail);
+  border-bottom-left-radius: 9px;
+}
+.ln-dot {
+  display: grid;
+  place-items: center;
+  height: 27px;
+  width: 27px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.ln-here .ln-dot {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+}
+.ln-here .ln-kind {
+  color: var(--blue);
+}
+.ln-body {
+  min-width: 0;
+}
+.ln-title,
+.ln-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 9px;
+}
+.ln-title {
+  font-size: 15px;
+  min-height: 27px;
+}
+.ln-title a:not(.btn) {
+  font-weight: 600;
+  color: var(--ink);
+}
+.ln-title a:not(.btn):hover {
+  color: var(--blue);
+}
+.ln-title svg {
+  margin-left: 2px;
+  vertical-align: middle;
+  color: var(--muted);
+}
+.ln-title .wf-badge {
+  font-weight: 500;
+  padding: 1px 6px;
+  font-size: 12px;
+}
+.ln-kind,
+.ln-notes,
+.lineage .ln-history > summary {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 13px;
+}
+.ln-notes {
+  margin-top: 2px;
+  gap: 2px 12px;
+}
+.ln-notes a:not(.btn) {
+  color: inherit;
+}
+.lineage .ln-history {
+  margin-top: 5px;
+}
+.lineage .ln-history[open] > summary {
+  margin-bottom: 4px;
+}
+.ln-history a {
+  display: block;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.ln-more {
+  color: var(--blue);
+  font-size: 14px;
+  padding: 12px 0 0 38px;
+}
+@media (max-width: 550px) {
+  .lineage {
+    --step: 14px;
+  }
+  .ln-item {
+    gap: 8px;
+  }
+  .ln-title {
+    gap: 3px 7px;
+  }
+  .ln-notes {
+    font-size: 12px;
+    gap: 2px 8px;
+  }
+}
