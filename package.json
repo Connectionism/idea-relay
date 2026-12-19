@@ -2,7 +2,7 @@
   "name": "idea-relay",
   "version": "0.2.2",
   "description": "灵感接力：让好点子被认真做完的开源创意协作社区（需求、认领、证据化交付、独立核验与再创作）",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/cza311/idea-relay.git"

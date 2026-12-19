@@ -99,7 +99,9 @@ React + TypeScript + Vite 生成静态前端，Node.js 原生 HTTP 服务同源�
 
 ## License
 
-[MIT](LICENSE) © 2026 cza311
+[GNU Affero General Public License v3.0](LICENSE) © 2026 cza311
+
+你可以自由使用、修改、分发和商用本软件。如果你修改了本软件并通过网站或其他网络服务向他人提供，必须按 AGPL-3.0 向这些用户提供对应的源代码。需要例外授权的话，请先通过 issue 联系维护者。
 
 ---
 
